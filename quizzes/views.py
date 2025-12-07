@@ -74,3 +74,6 @@ class FinishAttempt(APIView):
         attempt.save()
 
         return Response({"score": attempt.score})
+    
+
+

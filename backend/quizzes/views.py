@@ -315,6 +315,30 @@ class FinishAttemptView(APIView):
                 "total_wrong": attempt.total_wrong,
             }
         )
+    # ---------- REVIEW ATTEMPT ----------
+    class ReviewAttempt(APIView):
+
+     permission_classes = [IsAuthenticated]
+
+     def get(self, request, attempt_id):
+        try:
+            attempt = Attempt.objects.get(id=attempt_id)
+        except Attempt.DoesNotExist:
+            raise Http404
+
+        # Ensure this attempt belongs to the logged-in student
+        if attempt.student != request.user:
+            raise PermissionDenied("You do not have permission to view this attempt.")
+
+        # Optional: only allow review after finishing
+        if not attempt.is_finished:
+            return Response(
+                {"detail": "You can only review a finished attempt."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = AttemptReviewSerializer(attempt)
+        return Response(serializer.data)
 
 
 # ---------- REVIEW WRONG ANSWERS ----------
@@ -365,3 +389,4 @@ class TeacherQuizAttemptsView(APIView):
         attempts = quiz.attempts.select_related("student")
         serializer = AttemptSerializer(attempts, many=True)
         return Response(serializer.data)
+    

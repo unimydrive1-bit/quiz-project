@@ -241,3 +241,16 @@ class AttemptSerializer(serializers.ModelSerializer):
             "total_correct",
             "total_wrong",
         ]
+
+# ===============================
+#     ATTEMPT REVIEW SERIALIZERS
+# ===============================
+
+    class AttemptReviewSerializer(serializers.ModelSerializer):
+          quiz = serializers.CharField(source="quiz.title", read_only=True)
+          answers = AttemptAnswerReviewSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Attempt
+        fields = ["id", "quiz", "score", "is_finished", "created_at", "answers"]
+

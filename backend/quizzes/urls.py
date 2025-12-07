@@ -16,6 +16,7 @@ from .views import (
     RegisterView,
     CustomTokenObtainPairView,
     CustomTokenRefreshView,
+    ReviewAttempt,
 )
 
 router = DefaultRouter()
@@ -30,6 +31,7 @@ urlpatterns = [
     path("auth/register/", RegisterView.as_view(), name="auth-register"),
     path("auth/login/", CustomTokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("auth/refresh/", CustomTokenRefreshView.as_view(), name="token_refresh"),
+
 
     # Student
     path(
@@ -61,6 +63,7 @@ urlpatterns = [
         "attempts/<int:attempt_pk>/review/",
         ReviewWrongAnswersView.as_view(),
         name="attempt-review",
+
     ),
 
     # Teacher
@@ -74,4 +77,8 @@ urlpatterns = [
         TeacherQuizAttemptsView.as_view(),
         name="teacher-quiz-attempts",
     ),
+    # Review Attempt
+    
+        path("attempts/<int:attempt_id>/review/", ReviewAttempt.as_view()),  
+
 ]
