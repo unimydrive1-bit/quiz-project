@@ -29,6 +29,7 @@ from .serializers import (
     RegisterSerializer,
     CustomTokenObtainPairSerializer,
     ChoiceCreateSerializer,
+    UserSerializer,
 )
 from .permissions import IsTeacher, IsStudent
 
@@ -190,6 +191,9 @@ def _calculate_attempt_score(attempt: Attempt):
 # ---------- STUDENT QUIZ LIST ----------
 
 
+# ---------- STUDENT QUIZ LIST ----------
+
+
 class StudentAssignedQuizzesView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
 
@@ -199,9 +203,53 @@ class StudentAssignedQuizzesView(APIView):
             .select_related("quiz")
             .order_by("-assigned_at")
         )
+
         quizzes = [a.quiz for a in assignments]
-        data = QuizSerializer(quizzes, many=True).data
-        return Response(data)
+
+        # Preload all attempts for these quizzes for this student
+        attempts = (
+            Attempt.objects.filter(student=request.user, quiz__in=quizzes)
+            .select_related("quiz")
+            .order_by("-start_time")
+        )
+
+        attempts_by_quiz = {}
+        for att in attempts:
+            attempts_by_quiz.setdefault(att.quiz_id, []).append(att)
+
+        result = []
+        for a in assignments:
+            quiz = a.quiz
+            quiz_data = QuizSerializer(quiz).data
+
+            qs_attempts = attempts_by_quiz.get(quiz.id, [])
+            attempts_taken = len(qs_attempts)
+            finished_attempts = [att for att in qs_attempts if att.status == "finished"]
+
+            last_score = None
+            if finished_attempts:
+                # latest finished attempt (most recent first because of order_by)
+                last_score = finished_attempts[0].score
+
+            max_attempts = quiz.max_attempts  # None -> unlimited
+            can_attempt = max_attempts is None or attempts_taken < max_attempts
+            is_completed = (
+                max_attempts is not None and attempts_taken >= max_attempts
+            )
+
+            quiz_data.update(
+                {
+                    "attempts_taken": attempts_taken,
+                    "max_attempts": max_attempts,
+                    "last_score": last_score,
+                    "can_attempt": can_attempt,
+                    "is_completed": is_completed,
+                }
+            )
+            result.append(quiz_data)
+
+        return Response(result)
+
 
 
 # ---------- START ATTEMPT ----------
@@ -334,6 +382,34 @@ class ReviewWrongAnswersView(APIView):
         random.shuffle(wrong_list)
         serializer = AttemptAnswerSerializer(wrong_list, many=True)
         return Response(serializer.data)
+
+
+
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
+
+
+class StudentListForTeacherView(APIView):
+    """
+    Return all students (for teacher assign modal).
+    """
+    permission_classes = [IsAuthenticated, IsTeacher]
+
+    def get(self, request):
+        students = User.objects.filter(role="student").order_by("username")
+        data = UserSerializer(students, many=True).data
+        # keep only what you want the teacher to see
+        stripped = [
+            {
+                "id": s["id"],
+                "username": s["username"],
+                "university_id": s.get("university_id"),
+                "email": s["email"],
+            }
+            for s in data
+        ]
+        return Response(stripped)
 
 
 # ---------- TEACHER SIDE ----------

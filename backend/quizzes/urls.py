@@ -16,6 +16,7 @@ from .views import (
     RegisterView,
     CustomTokenObtainPairView,
     CustomTokenRefreshView,
+    StudentListForTeacherView,
 )
 
 router = DefaultRouter()
@@ -73,5 +74,15 @@ urlpatterns = [
         "teacher/quizzes/<int:quiz_pk>/attempts/",
         TeacherQuizAttemptsView.as_view(),
         name="teacher-quiz-attempts",
+    ),
+    path(
+        "teacher/students/",
+        StudentListForTeacherView.as_view(),
+        name="teacher-students",
+    ),
+    path(
+        "teacher/quizzes/summary/",
+        TeacherQuizSummaryView.as_view(),
+        name="teacher-quiz-summary",
     ),
 ]

@@ -80,7 +80,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "username", "email", "role"]
+        fields = ["id", "username", "email", "role", "university_id"]
 
 
 class ChoiceSerializer(serializers.ModelSerializer):
@@ -157,7 +157,7 @@ class QuizCreateUpdateSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "time_limit_seconds",
-            "max_attempts",        # ✅ ADDED
+            "max_attempts",        
             "shuffle_questions",
         ]
 
