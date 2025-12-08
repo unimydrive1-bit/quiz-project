@@ -145,7 +145,7 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Question
-        fields = ["id", "text", "qtype", "points", "order", "choices"]
+        fields = ["id", "text", "qtype", "points", "order", "reference_answer", "choices"]
 
 
 class QuestionTeacherSerializer(serializers.ModelSerializer):
@@ -239,6 +239,8 @@ class AttemptAnswerSerializer(serializers.ModelSerializer):
         source="selected_choice.text",
         read_only=True,
     )
+    # ⭐ NEW: include correct answer text for review/summary
+    correct_answer_text = serializers.SerializerMethodField()
 
     class Meta:
         model = AttemptAnswer
@@ -252,8 +254,23 @@ class AttemptAnswerSerializer(serializers.ModelSerializer):
             "answered_at",
             "question_text",
             "selected_choice_text",
+            "correct_answer_text",  # ⭐ NEW
         ]
         read_only_fields = ["is_correct", "answered_at"]
+
+    def get_correct_answer_text(self, obj):
+        q = obj.question
+
+        # MCQ / True-False: take the correct choice
+        if q.qtype in ("mcq", "tf"):
+            correct = q.choices.filter(is_correct=True).first()
+            return correct.text if correct else None
+
+        # Short answer: use reference_answer on question
+        if q.qtype == "short":
+            return getattr(q, "reference_answer", None)
+
+        return None
 
 
 class AttemptSerializer(serializers.ModelSerializer):
@@ -355,6 +372,7 @@ class StudentQuizListSerializer(serializers.ModelSerializer):
             quiz=obj,
             status="finished",
         ).exists()
+
 
 class SectionSerializer(serializers.ModelSerializer):
     class Meta:

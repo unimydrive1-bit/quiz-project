@@ -21,10 +21,10 @@ return res.data;
 
 
 export const updateQuestion = async (id, data, token) => {
-const res = await axios.put(`${API}/questions/${id}/`, data, {
-headers: { Authorization: `Bearer ${token}` },
-});
-return res.data;
+  const res = await axios.patch(`${API}/questions/${id}/`, data, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return res.data;
 };
 
 

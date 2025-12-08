@@ -30,11 +30,16 @@ const StepChoices = ({ choices, setChoices, onBack, onNext }) => {
           <input
             type="checkbox"
             checked={c.is_correct}
-            onChange={(e) =>
-              updateChoice(index, "is_correct", e.target.checked)
-            }
+            onChange={() => {
+              const updated = choices.map((choice, i) => ({
+                ...choice,
+                is_correct: i === index,   // only this one stays true
+              }));
+              setChoices(updated);
+            }}
           />
           <span>Correct</span>
+
         </div>
       ))}
 

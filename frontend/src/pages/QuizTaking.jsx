@@ -15,6 +15,7 @@ export default function QuizTaking() {
 
   const [quiz, setQuiz] = useState(null);
   const [attempt, setAttempt] = useState(null);
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedChoiceId, setSelectedChoiceId] = useState(null);
 
@@ -25,6 +26,10 @@ export default function QuizTaking() {
 
   const [result, setResult] = useState(null);
 
+  // ⭐ NEW: wrong answers summary for the result screen
+  const [wrongSummary, setWrongSummary] = useState([]);
+
+  // Review mode state (old flow)
   const [reviewItems, setReviewItems] = useState([]);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [isReviewing, setIsReviewing] = useState(false);
@@ -140,6 +145,7 @@ export default function QuizTaking() {
       setSelectedChoiceId(null);
       setResult(null);
       setIsReviewing(false);
+      setWrongSummary([]);
     } catch (err) {
       console.error("Failed to start attempt", err);
       alert(
@@ -190,6 +196,15 @@ export default function QuizTaking() {
     try {
       const res = await finishAttempt(attempt.id);
       setResult(res.data);
+
+      // ⭐ NEW: load wrong answers immediately for the summary
+      try {
+        const wrongRes = await reviewWrongAnswers(attempt.id);
+        setWrongSummary(wrongRes.data || []);
+      } catch (err2) {
+        console.error("Failed to load wrong answers summary", err2);
+        setWrongSummary([]);
+      }
     } catch (err) {
       console.error("Failed to finish attempt", err);
       alert("Failed to finish attempt");
@@ -230,9 +245,10 @@ export default function QuizTaking() {
   };
 
   const currentReview = isReviewing ? reviewItems[reviewIndex] : null;
-  const reviewQuestion = isReviewing && currentReview
-    ? (quiz?.questions || []).find((q) => q.id === currentReview.question)
-    : null;
+  const reviewQuestion =
+    isReviewing && currentReview
+      ? (quiz?.questions || []).find((q) => q.id === currentReview.question)
+      : null;
   const reviewChoices = reviewQuestion?.choices || [];
 
   // Main render
@@ -336,7 +352,7 @@ export default function QuizTaking() {
     );
   }
 
-  // After finishing attempt: show summary and offer revision
+  // After finishing attempt: show summary and wrong-answers list
   if (result) {
     return (
       <LayoutShell title={quiz.title}>
@@ -350,12 +366,49 @@ export default function QuizTaking() {
             Correct answers:{" "}
             <span className="font-semibold">{result.total_correct}</span>
           </p>
-          <p className="text-sm text-slate-700 mb-6">
+          <p className="text-sm text-slate-700">
             Wrong answers:{" "}
             <span className="font-semibold">{result.total_wrong}</span>
           </p>
 
-          <div className="flex flex-wrap gap-3 justify-between">
+          {/* ⭐ NEW: list all wrong answers with colors */}
+          {wrongSummary.length > 0 && (
+            <div className="mt-6 border-t pt-4">
+              <h2 className="text-sm font-semibold text-slate-800 mb-2">
+                Review your wrong answers
+              </h2>
+              <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+                {wrongSummary.map((item, idx) => (
+                  <div
+                    key={item.id || idx}
+                    className="p-3 rounded-md border border-red-300 bg-red-50"
+                  >
+                    <p className="text-sm font-semibold text-slate-800 mb-1">
+                      Q{idx + 1}. {item.question_text}
+                    </p>
+                    <p className="text-xs font-semibold text-red-700">
+                      Your answer:{" "}
+                      <span className="font-normal">
+                        {item.selected_choice_text ||
+                          item.short_answer_text ||
+                          "No answer"}
+                      </span>
+                    </p>
+                    {item.correct_answer_text && (
+                      <p className="text-xs font-semibold text-emerald-700 mt-1">
+                        Correct answer:{" "}
+                        <span className="font-normal">
+                          {item.correct_answer_text}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap gap-3 justify-between">
             <button
               type="button"
               onClick={handleBackToDashboard}

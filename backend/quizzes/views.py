@@ -18,7 +18,6 @@ from .models import (
     Attempt,
     AttemptAnswer,
     Section,
-    
 )
 
 from .serializers import (
@@ -39,8 +38,9 @@ from .serializers import (
 from .permissions import IsTeacher, IsStudent
 
 
-# ---------- Auth Views ----------
-
+# ===================
+# AUTH
+# ===================
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
@@ -62,12 +62,22 @@ class CustomTokenRefreshView(TokenRefreshView):
     permission_classes = [AllowAny]
 
 
-# ---------- Quiz CRUD ----------
-
+# ===================
+# QUIZ CRUD
+# ===================
 
 class QuizViewSet(viewsets.ModelViewSet):
     queryset = Quiz.objects.all().select_related("creator")
     permission_classes = [IsAuthenticated]
+
+    # ⭐ FILTER QUIZZES BY TEACHER
+    def get_queryset(self):
+        user = self.request.user
+
+        if user.is_authenticated and user.is_teacher():
+            return Quiz.objects.filter(creator=user).select_related("creator")
+
+        return Quiz.objects.all().select_related("creator")
 
     def get_serializer_class(self):
         user = self.request.user
@@ -75,18 +85,16 @@ class QuizViewSet(viewsets.ModelViewSet):
         # Teacher logic
         if user.is_authenticated and user.is_teacher():
 
-            # ⭐ Return FULL serializer on CREATE so we get created_at
+            # Return full serializer on CREATE so frontend receives full quiz object
             if self.action == "create":
                 return QuizSerializer
 
-            # ⭐ Use simple serializer only for UPDATE/PATCH
+            # Use limited serializer for updates
             if self.action in ["update", "partial_update"]:
                 return QuizCreateUpdateSerializer
 
-            # All other teacher actions → full serializer
             return QuizSerializer
 
-        # Students always get full serializer
         return QuizSerializer
 
     def perform_create(self, serializer):
@@ -117,9 +125,9 @@ class QuizViewSet(viewsets.ModelViewSet):
         return Response({"created_assignments": created}, status=200)
 
 
-
-# ---------- QUESTIONS ----------
-
+# ===================
+# QUESTIONS
+# ===================
 
 class QuestionViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
@@ -142,8 +150,9 @@ class QuestionViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated()]
 
 
-# ---------- CHOICES ----------
-
+# ===================
+# CHOICES
+# ===================
 
 class ChoiceViewSet(viewsets.ModelViewSet):
     queryset = Choice.objects.all().select_related("question", "question__quiz")
@@ -158,8 +167,9 @@ class ChoiceViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated()]
 
 
-# ---------- SCORING ----------
-
+# ===================
+# SCORING
+# ===================
 
 def _calculate_attempt_score(attempt: Attempt):
     answers = attempt.answers.select_related("question", "selected_choice")
@@ -193,11 +203,9 @@ def _calculate_attempt_score(attempt: Attempt):
     return attempt
 
 
-# ---------- STUDENT QUIZ LIST ----------
-
-
-# ---------- STUDENT QUIZ LIST ----------
-
+# ===================
+# STUDENT ASSIGNED QUIZZES
+# ===================
 
 class StudentAssignedQuizzesView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -213,19 +221,14 @@ class StudentAssignedQuizzesView(APIView):
         result = []
         for assignment in assignments:
             quiz = assignment.quiz
-
-            # Base quiz fields including questions list
             quiz_data = QuizSerializer(quiz).data
 
-            # All student attempts for this quiz
             attempts_qs = Attempt.objects.filter(
                 quiz=quiz,
                 student=request.user
             )
 
             attempts_taken = attempts_qs.count()
-
-            # Only finished attempts with valid score
             finished_attempts = attempts_qs.filter(
                 status="finished"
             ).exclude(score__isnull=True)
@@ -236,16 +239,13 @@ class StudentAssignedQuizzesView(APIView):
             last_score = last_attempt.score if last_attempt else None
             best_score = best_attempt.score if best_attempt else None
 
-            # Student can still attempt the quiz
             can_attempt = (
                 quiz.max_attempts is None or 
                 attempts_taken < quiz.max_attempts
             )
 
-            # Quiz is considered completed if at least one finished attempt exists
             is_completed = finished_attempts.exists()
 
-            # Add extended data
             quiz_data.update(
                 {
                     "attempts_taken": attempts_taken,
@@ -261,11 +261,9 @@ class StudentAssignedQuizzesView(APIView):
         return Response(result)
 
 
-
-
-
-# ---------- START ATTEMPT ----------
-
+# ===================
+# START ATTEMPT
+# ===================
 
 class StartAttemptView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -279,9 +277,6 @@ class StartAttemptView(APIView):
         if not assigned.exists():
             return Response({"detail": "Quiz not assigned to you"}, status=403)
 
-        # -------------------------------
-        # ⭐ MAX ATTEMPTS ENFORCEMENT
-        # -------------------------------
         existing_attempts = Attempt.objects.filter(
             quiz=quiz, student=request.user
         ).count()
@@ -291,7 +286,6 @@ class StartAttemptView(APIView):
                 {"detail": "Maximum attempt limit reached."},
                 status=403
             )
-        # -------------------------------
 
         attempt = Attempt.objects.create(
             quiz=quiz,
@@ -305,8 +299,9 @@ class StartAttemptView(APIView):
         return Response(serializer.data, status=201)
 
 
-# ---------- ATTEMPT DETAIL ----------
-
+# ===================
+# ATTEMPT DETAIL
+# ===================
 
 class AttemptDetailView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -317,8 +312,9 @@ class AttemptDetailView(APIView):
         return Response(serializer.data)
 
 
-# ---------- SUBMIT ANSWER ----------
-
+# ===================
+# SUBMIT ANSWER
+# ===================
 
 class SubmitAnswerView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -353,8 +349,9 @@ class SubmitAnswerView(APIView):
         return Response(AttemptAnswerSerializer(aa).data, status=200)
 
 
-# ---------- FINISH ATTEMPT ----------
-
+# ===================
+# FINISH ATTEMPT
+# ===================
 
 class FinishAttemptView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -377,8 +374,9 @@ class FinishAttemptView(APIView):
         )
 
 
-# ---------- REVIEW WRONG ANSWERS ----------
-
+# ===================
+# REVIEW WRONG ANSWERS
+# ===================
 
 class ReviewWrongAnswersView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -390,15 +388,17 @@ class ReviewWrongAnswersView(APIView):
         )
         wrong_list = list(wrongs)
         import random
-
         random.shuffle(wrong_list)
+
         serializer = AttemptAnswerSerializer(wrong_list, many=True)
         return Response(serializer.data)
 
 
+# ===================
+# TEACHER STUDENT LIST
+# ===================
 
 from django.contrib.auth import get_user_model
-
 User = get_user_model()
 
 
@@ -407,17 +407,13 @@ class StudentListForTeacherView(APIView):
 
     def get(self, request):
         teacher = request.user
-
-        # Get sections teacher teaches
         teacher_section_ids = teacher.sections.values_list("id", flat=True)
 
-        # Students who share at least one section with teacher
         students = User.objects.filter(
             role="student",
             sections__in=teacher_section_ids
         ).distinct()
 
-        # Serialize them including sections
         data = [
             {
                 "id": s.id,
@@ -432,8 +428,9 @@ class StudentListForTeacherView(APIView):
         return Response(data)
 
 
-# ---------- TEACHER SIDE ----------
-
+# ===================
+# TEACHER QUIZ SUMMARY
+# ===================
 
 class TeacherQuizSummaryView(APIView):
     permission_classes = [IsAuthenticated, IsTeacher]
@@ -462,9 +459,11 @@ class TeacherQuizAttemptsView(APIView):
         serializer = AttemptSerializer(attempts, many=True)
         return Response(serializer.data)
 
-# ================================
-# SUPER ADMIN API (no auth)
-# ================================
+
+# ===================
+# SUPER ADMIN API
+# ===================
+
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
@@ -491,23 +490,21 @@ class SuperAdminUserListView(APIView):
         })
 
 
-# ================================
-# SECTION MANAGEMENT (SUPER ADMIN)
-# ================================
-
 class SuperAdminDeleteUserView(APIView):
     permission_classes = [AllowAny]
 
     def delete(self, request, user_id):
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
-
         try:
             user = User.objects.get(id=user_id)
             user.delete()
             return Response({"message": "User deleted successfully"})
         except User.DoesNotExist:
             return Response({"error": "User not found"}, status=404)
+
+
+# ===================
+# SECTION MANAGEMENT
+# ===================
 
 class SectionListCreateView(APIView):
     permission_classes = [AllowAny]
@@ -556,5 +553,3 @@ class AssignSectionsToUserView(APIView):
         user.save()
 
         return Response({"message": "Sections assigned"})
-    
-

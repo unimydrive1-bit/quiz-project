@@ -6,7 +6,9 @@ import {
   createQuestion,
   deleteQuestion,
   createChoice,
+  updateQuestion,
 } from "../api/questions";
+
 import StepType from "../components/questions/StepType";
 import StepText from "../components/questions/StepText";
 import StepTrueFalse from "../components/questions/StepTrueFalse";
@@ -17,22 +19,25 @@ export default function ManageQuestions() {
   const { quizId } = useParams();
   const navigate = useNavigate();
   const { authTokens } = useAuth();
-
   const token = authTokens?.access || null;
 
   const [questions, setQuestions] = useState([]);
 
   // Wizard state
-  const [step, setStep] = useState(1);          // 1: type, 2: text, 3: options, 4: confirm
-  const [qtype, setQtype] = useState("mcq");    // "mcq" | "tf" | "short"
+  const [step, setStep] = useState(1);
+  const [qtype, setQtype] = useState("mcq");
   const [text, setText] = useState("");
+  const [referenceAnswer, setReferenceAnswer] = useState("");
   const [choices, setChoices] = useState([
     { text: "", is_correct: false },
     { text: "", is_correct: false },
   ]);
-  const [tfValue, setTfValue] = useState("true"); // "true" or "false"
+  const [tfValue, setTfValue] = useState("true");
 
-  // Load existing questions for this quiz
+  // EDIT MODE
+  const [editing, setEditing] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+
   const loadQuestions = async () => {
     try {
       const data = await getQuestionsForQuiz(quizId, token);
@@ -43,42 +48,85 @@ export default function ManageQuestions() {
   };
 
   useEffect(() => {
-    if (token) {
-      loadQuestions();
-    }
+    if (token) loadQuestions();
   }, [quizId, token]);
 
   const resetWizard = () => {
     setStep(1);
     setQtype("mcq");
     setText("");
+    setReferenceAnswer("");
     setChoices([
       { text: "", is_correct: false },
       { text: "", is_correct: false },
     ]);
     setTfValue("true");
+    setEditing(false);
+    setEditingId(null);
   };
 
+  // ⭐ ENTER EDIT MODE
+  const handleEditQuestion = (q) => {
+    setEditing(true);
+    setEditingId(q.id);
+    setQtype(q.qtype);
+    setText(q.text);
+    setReferenceAnswer(q.reference_answer || "");
+
+    if (q.qtype === "mcq") {
+      setChoices(q.choices);
+    }
+
+    if (q.qtype === "tf") {
+      const trueChoice = q.choices.find((c) => c.text === "True");
+      setTfValue(trueChoice?.is_correct ? "true" : "false");
+    }
+
+    setStep(2);
+  };
+
+  // ⭐ SAVE NEW OR UPDATED QUESTION
   const handleSaveQuestion = async () => {
     if (!token) return;
 
-    // 1) create the Question
-    const payload = {
-      quiz: quizId,
-      text,
-      qtype,
-      points: 1,
-      order: questions.length + 1,
-    };
-
     try {
+      if (editing) {
+        // ---------------------------
+        // UPDATE EXISTING QUESTION
+        // ---------------------------
+        await updateQuestion(
+          editingId,
+          {
+            text,
+            reference_answer: qtype === "short" ? referenceAnswer : null,
+          },
+          token
+        );
+
+        await loadQuestions();
+        resetWizard();
+        return;
+      }
+
+      // ---------------------------
+      // CREATE NEW QUESTION
+      // ---------------------------
+      const payload = {
+        quiz: quizId,
+        text,
+        qtype,
+        points: 1,
+        order: questions.length + 1,
+        reference_answer: qtype === "short" ? referenceAnswer : null,
+      };
+
       const question = await createQuestion(payload, token);
 
-      // 2) create Choices depending on type
       if (qtype === "mcq") {
         for (let i = 0; i < choices.length; i++) {
           const c = choices[i];
-          if (!c.text.trim()) continue; // skip empty
+          if (!c.text.trim()) continue;
+
           await createChoice(
             {
               question: question.id,
@@ -89,8 +137,9 @@ export default function ManageQuestions() {
             token
           );
         }
-      } else if (qtype === "tf") {
-        // True / False exactly one correct
+      }
+
+      if (qtype === "tf") {
         await createChoice(
           {
             question: question.id,
@@ -110,7 +159,6 @@ export default function ManageQuestions() {
           token
         );
       }
-      // short answer → no choices
 
       await loadQuestions();
       resetWizard();
@@ -133,32 +181,25 @@ export default function ManageQuestions() {
     }
   };
 
-  // ✅ FIXED HERE — redirect to /teacher instead of /teacher/dashboard
-  const handleSaveQuiz = () => {
-    navigate("/teacher");
-  };
-
   return (
     <div className="p-8 space-y-8">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Manage Questions</h1>
 
         <button
-          onClick={handleSaveQuiz}
+          onClick={() => navigate("/teacher")}
           className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
         >
           Save Quiz & Return to Dashboard
         </button>
       </div>
 
-      {/* Existing questions list */}
+      {/* Existing questions */}
       <div className="bg-white shadow rounded-lg p-6">
         <h2 className="text-xl font-semibold mb-3">Existing Questions</h2>
 
         {questions.length === 0 && (
-          <p className="text-sm text-gray-500">
-            No questions yet. Use the wizard below to add questions.
-          </p>
+          <p className="text-sm text-gray-500">No questions yet.</p>
         )}
 
         <ul className="space-y-3">
@@ -168,12 +209,22 @@ export default function ManageQuestions() {
               className="p-3 bg-slate-50 rounded border flex justify-between items-center"
             >
               <span>{q.text}</span>
-              <button
-                onClick={() => handleDeleteQuestion(q.id)}
-                className="text-red-600 hover:text-red-800 text-sm"
-              >
-                Delete
-              </button>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => handleEditQuestion(q)}
+                  className="text-blue-600 hover:text-blue-800 text-sm"
+                >
+                  Edit
+                </button>
+
+                <button
+                  onClick={() => handleDeleteQuestion(q.id)}
+                  className="text-red-600 hover:text-red-800 text-sm"
+                >
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -185,25 +236,22 @@ export default function ManageQuestions() {
       )}
 
       {step === 2 && (
-        <StepText text={text} setText={setText} onNext={() => setStep(3)} />
+        <StepText
+          text={text}
+          setText={setText}
+          referenceAnswer={referenceAnswer}
+          setReferenceAnswer={setReferenceAnswer}
+          qtype={qtype}
+          onNext={() => setStep(3)}
+        />
       )}
 
       {step === 3 && qtype === "mcq" && (
-        <StepChoices
-          choices={choices}
-          setChoices={setChoices}
-          onBack={() => setStep(2)}
-          onNext={() => setStep(4)}
-        />
+        <StepChoices choices={choices} setChoices={setChoices} onBack={() => setStep(2)} onNext={() => setStep(4)} />
       )}
 
       {step === 3 && qtype === "tf" && (
-        <StepTrueFalse
-          tfValue={tfValue}
-          setTfValue={setTfValue}
-          onBack={() => setStep(2)}
-          onNext={() => setStep(4)}
-        />
+        <StepTrueFalse tfValue={tfValue} setTfValue={setTfValue} onBack={() => setStep(2)} onNext={() => setStep(4)} />
       )}
 
       {step === 3 && qtype === "short" && setStep(4)}
@@ -214,8 +262,10 @@ export default function ManageQuestions() {
           qtype={qtype}
           choices={choices}
           tfValue={tfValue}
+          referenceAnswer={referenceAnswer}
           onBack={() => setStep(3)}
           onSave={handleSaveQuestion}
+          editing={editing}
         />
       )}
     </div>

@@ -1,14 +1,25 @@
 import React from "react";
 
-const StepConfirm = ({ text, qtype, choices, tfValue, onBack, onSave }) => {
+const StepConfirm = ({
+  text,
+  qtype,
+  choices,
+  tfValue,
+  referenceAnswer,
+  onBack,
+  onSave,
+  editing,
+}) => {
   return (
     <div className="p-6 bg-white shadow rounded-lg">
-      <h2 className="text-xl font-semibold mb-4">Step 4: Confirm & Save Question</h2>
+      <h2 className="text-xl font-semibold mb-4">
+        {editing ? "Confirm Changes" : "Step 4: Confirm & Save Question"}
+      </h2>
 
-      <p className="font-medium mb-1">Question:</p>
+      <p className="font-medium">Question:</p>
       <p>{text}</p>
 
-      <p className="font-medium mt-4 mb-1">Type:</p>
+      <p className="font-medium mt-4">Type:</p>
       <p className="uppercase">{qtype}</p>
 
       {qtype === "mcq" && (
@@ -20,7 +31,7 @@ const StepConfirm = ({ text, qtype, choices, tfValue, onBack, onSave }) => {
                 key={i}
                 className={c.is_correct ? "font-bold text-green-700" : ""}
               >
-                {c.text || <span className="text-gray-400">[empty]</span>}
+                {c.text}
               </li>
             ))}
           </ul>
@@ -37,9 +48,12 @@ const StepConfirm = ({ text, qtype, choices, tfValue, onBack, onSave }) => {
       )}
 
       {qtype === "short" && (
-        <p className="mt-4 text-sm text-gray-600">
-          Short answer question – students will type their own response.
-        </p>
+        <>
+          <p className="font-medium mt-4 mb-1">Correct Answer:</p>
+          <p className="text-green-700 font-semibold">
+            {referenceAnswer || "—"}
+          </p>
+        </>
       )}
 
       <div className="flex justify-between mt-6">
@@ -54,7 +68,7 @@ const StepConfirm = ({ text, qtype, choices, tfValue, onBack, onSave }) => {
           onClick={onSave}
           className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
         >
-          Save Question
+          {editing ? "Update Question" : "Save Question"}
         </button>
       </div>
     </div>
