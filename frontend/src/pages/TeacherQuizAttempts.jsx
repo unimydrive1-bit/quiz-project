@@ -9,6 +9,22 @@ export default function TeacherQuizAttempts() {
   const [loading, setLoading] = useState(true);
   const [quizTitle, setQuizTitle] = useState("");
 
+  // NEW: section filter
+  const [sectionFilter, setSectionFilter] = useState("all");
+
+  // NEW: teacher sections pulled from attempts data
+  const teacherSections = useMemo(() => {
+    const set = new Map();
+    attempts.forEach((a) => {
+      if (a.student?.sections) {
+        a.student.sections.forEach((sec) => {
+          set.set(sec.id, sec.code);
+        });
+      }
+    });
+    return Array.from(set.entries()).map(([id, code]) => ({ id, code }));
+  }, [attempts]);
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -27,10 +43,21 @@ export default function TeacherQuizAttempts() {
     load();
   }, [quizId]);
 
+  // NEW: apply section filter
+  const filteredAttempts = useMemo(() => {
+    if (sectionFilter === "all") return attempts;
+
+    return attempts.filter((a) =>
+      a.student?.sections?.some((sec) => sec.id === Number(sectionFilter))
+    );
+  }, [attempts, sectionFilter]);
+
+  // UPDATED: stats use filteredAttempts, not all attempts
   const stats = useMemo(() => {
-    const finished = attempts.filter(
+    const finished = filteredAttempts.filter(
       (a) => a.status === "finished" && a.score !== null && a.score !== undefined
     );
+
     if (finished.length === 0) {
       return {
         rows: [],
@@ -40,7 +67,7 @@ export default function TeacherQuizAttempts() {
       };
     }
 
-    // Best score per student
+    // Get best score per student
     const byStudent = new Map();
     for (const a of finished) {
       const key = a.student;
@@ -72,20 +99,39 @@ export default function TeacherQuizAttempts() {
       highest,
       lowest,
     };
-  }, [attempts]);
+  }, [filteredAttempts]);
 
   return (
     <LayoutShell title="Quiz results">
       <div className="max-w-3xl mx-auto">
-        <h1 className="text-2xl font-bold text-slate-800 mb-2">
+        <h1 className="text-2xl font-bold text-slate-800 mb-4">
           Results for quiz {quizTitle ? `"${quizTitle}"` : ""}
         </h1>
+
+        {/* NEW: Section filter dropdown */}
+        {teacherSections.length > 0 && (
+          <div className="mb-4">
+            <label className="text-sm font-medium mr-2">Filter by section:</label>
+            <select
+              value={sectionFilter}
+              onChange={(e) => setSectionFilter(e.target.value)}
+              className="border px-3 py-2 rounded"
+            >
+              <option value="all">All Sections</option>
+              {teacherSections.map((sec) => (
+                <option key={sec.id} value={sec.id}>
+                  {sec.code}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {loading ? (
           <p className="text-sm text-slate-500">Loading attempts...</p>
         ) : stats.rows.length === 0 ? (
           <p className="text-sm text-slate-500">
-            No finished attempts yet.
+            No finished attempts for this filter.
           </p>
         ) : (
           <>

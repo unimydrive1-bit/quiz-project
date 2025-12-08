@@ -403,25 +403,33 @@ User = get_user_model()
 
 
 class StudentListForTeacherView(APIView):
-    """
-    Return all students (for teacher assign modal).
-    """
     permission_classes = [IsAuthenticated, IsTeacher]
 
     def get(self, request):
-        students = User.objects.filter(role="student").order_by("username")
-        data = UserSerializer(students, many=True).data
-        # keep only what you want the teacher to see
-        stripped = [
+        teacher = request.user
+
+        # Get sections teacher teaches
+        teacher_section_ids = teacher.sections.values_list("id", flat=True)
+
+        # Students who share at least one section with teacher
+        students = User.objects.filter(
+            role="student",
+            sections__in=teacher_section_ids
+        ).distinct()
+
+        # Serialize them including sections
+        data = [
             {
-                "id": s["id"],
-                "username": s["username"],
-                "university_id": s.get("university_id"),
-                "email": s["email"],
+                "id": s.id,
+                "username": s.username,
+                "email": s.email,
+                "university_id": s.university_id,
+                "sections": list(s.sections.values("id", "code")),
             }
-            for s in data
+            for s in students
         ]
-        return Response(stripped)
+
+        return Response(data)
 
 
 # ---------- TEACHER SIDE ----------
