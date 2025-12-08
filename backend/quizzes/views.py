@@ -17,7 +17,10 @@ from .models import (
     QuizAssignment,
     Attempt,
     AttemptAnswer,
+    Section,
+    
 )
+
 from .serializers import (
     QuizSerializer,
     QuizCreateUpdateSerializer,
@@ -31,6 +34,7 @@ from .serializers import (
     ChoiceCreateSerializer,
     UserSerializer,
     StudentQuizListSerializer,
+    SectionSerializer,
 )
 from .permissions import IsTeacher, IsStudent
 
@@ -458,20 +462,30 @@ from rest_framework.views import APIView
 
 
 class SuperAdminUserListView(APIView):
-    permission_classes = [AllowAny]  # secret frontend access only
+    permission_classes = [AllowAny]
 
     def get(self, request):
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
+        teachers = User.objects.filter(role="teacher")
+        students = User.objects.filter(role="student")
 
-        teachers = User.objects.filter(role="teacher").values("id", "username", "email")
-        students = User.objects.filter(role="student").values("id", "username", "email", "university_id")
+        def serialize_user(u):
+            return {
+                "id": u.id,
+                "username": u.username,
+                "email": u.email,
+                "university_id": getattr(u, "university_id", None),
+                "sections": list(u.sections.values("id", "code")),
+            }
 
         return Response({
-            "teachers": list(teachers),
-            "students": list(students),
+            "teachers": [serialize_user(t) for t in teachers],
+            "students": [serialize_user(s) for s in students],
         })
 
+
+# ================================
+# SECTION MANAGEMENT (SUPER ADMIN)
+# ================================
 
 class SuperAdminDeleteUserView(APIView):
     permission_classes = [AllowAny]
@@ -486,3 +500,53 @@ class SuperAdminDeleteUserView(APIView):
             return Response({"message": "User deleted successfully"})
         except User.DoesNotExist:
             return Response({"error": "User not found"}, status=404)
+
+class SectionListCreateView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        sections = Section.objects.all().order_by("code")
+        return Response(SectionSerializer(sections, many=True).data)
+
+    def post(self, request):
+        code = request.data.get("code", "").strip()
+
+        import re
+        pattern = r"^\d{1,2}-[A-Za-z]{2}\d{5}$"
+        if not re.match(pattern, code):
+            return Response({"error": "Invalid section format"}, status=400)
+
+        section = Section.objects.create(code=code)
+        return Response(SectionSerializer(section).data, status=201)
+
+
+class SectionDeleteView(APIView):
+    permission_classes = [AllowAny]
+
+    def delete(self, request, section_id):
+        try:
+            section = Section.objects.get(id=section_id)
+            section.delete()
+            return Response({"message": "Section deleted"})
+        except Section.DoesNotExist:
+            return Response({"error": "Not found"}, status=404)
+
+
+class AssignSectionsToUserView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        user_id = request.data.get("user_id")
+        section_ids = request.data.get("section_ids", [])
+
+        try:
+            user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response({"error": "User not found"}, status=404)
+
+        user.sections.set(section_ids)
+        user.save()
+
+        return Response({"message": "Sections assigned"})
+    
+

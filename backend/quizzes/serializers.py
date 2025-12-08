@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+
 from .models import (
     Quiz,
     Question,
@@ -9,6 +10,7 @@ from .models import (
     QuizAssignment,
     Attempt,
     AttemptAnswer,
+    Section,
 )
 
 User = get_user_model()
@@ -353,3 +355,8 @@ class StudentQuizListSerializer(serializers.ModelSerializer):
             quiz=obj,
             status="finished",
         ).exists()
+
+class SectionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Section
+        fields = ["id", "code"]

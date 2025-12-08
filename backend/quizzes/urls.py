@@ -19,6 +19,9 @@ from .views import (
     StudentListForTeacherView,
     SuperAdminUserListView,
     SuperAdminDeleteUserView,
+    SectionListCreateView,
+    SectionDeleteView,
+    AssignSectionsToUserView,
 )
 
 router = DefaultRouter()
@@ -93,4 +96,10 @@ urlpatterns = [
 urlpatterns += [
     path("super-admin/users/", SuperAdminUserListView.as_view(), name="super-admin-users"),
     path("super-admin/users/<int:user_id>/delete/", SuperAdminDeleteUserView.as_view(), name="super-admin-delete-user"),
+]
+
+urlpatterns += [
+    path("super-admin/sections/", SectionListCreateView.as_view()),
+    path("super-admin/sections/<int:section_id>/delete/", SectionDeleteView.as_view()),
+    path("super-admin/assign-sections/", AssignSectionsToUserView.as_view()),
 ]
