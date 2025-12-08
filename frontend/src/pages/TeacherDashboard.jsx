@@ -4,8 +4,8 @@ import {
   fetchAllQuizzesForTeacher,
   createQuiz,
   deleteQuiz,
-  fetchAllStudentsForTeacher,     // ⭐ NEW
-  assignQuizToStudents,          // ⭐ NEW
+  fetchAllStudentsForTeacher,
+  assignQuizToStudents,
 } from "../api/quizzes";
 import { Link } from "react-router-dom";
 import LayoutShell from "../components/LayoutShell";
@@ -32,7 +32,7 @@ export default function TeacherDashboard() {
   const [assignLoading, setAssignLoading] = useState(false);
   const [studentsLoading, setStudentsLoading] = useState(false);
 
-  // Load all quizzes
+  // Load quizzes
   const loadQuizzes = async () => {
     try {
       const response = await fetchAllQuizzesForTeacher();
@@ -46,11 +46,12 @@ export default function TeacherDashboard() {
     if (token) loadQuizzes();
   }, [token]);
 
-  // ⭐ CREATE QUIZ
+  // Create Quiz
   const handleCreateQuiz = async () => {
     if (!title.trim()) return alert("Please enter a title.");
     if (timeLimitMinutes < 1) return alert("Time limit must be at least 1 minute.");
-    if (!unlimitedAttempts && maxAttempts < 1) return alert("Max attempts must be at least 1.");
+    if (!unlimitedAttempts && maxAttempts < 1)
+      return alert("Max attempts must be at least 1.");
 
     try {
       const payload = {
@@ -66,7 +67,6 @@ export default function TeacherDashboard() {
 
       alert(`Quiz created at: ${new Date(res.data.created_at).toLocaleString()}`);
 
-      // Reset form
       setShowModal(false);
       setTitle("");
       setDescription("");
@@ -79,9 +79,10 @@ export default function TeacherDashboard() {
     }
   };
 
-  // ⭐ DELETE QUIZ
+  // Delete Quiz
   const handleDeleteQuiz = async (quizId) => {
     if (!window.confirm("Are you sure you want to delete this quiz?")) return;
+
     try {
       await deleteQuiz(quizId);
       await loadQuizzes();
@@ -91,7 +92,7 @@ export default function TeacherDashboard() {
     }
   };
 
-  // ⭐ OPEN ASSIGN MODAL
+  // Open Assign Modal
   const openAssignModal = async (quiz) => {
     setAssignQuiz(quiz);
     setShowAssignModal(true);
@@ -110,19 +111,20 @@ export default function TeacherDashboard() {
     }
   };
 
-  // ⭐ SELECT STUDENT CHECKBOX
+  // Toggle student checkbox
   const toggleStudent = (id) => {
     setSelectedStudents((prev) =>
       prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]
     );
   };
 
-  // ⭐ SAVE ASSIGNMENT
+  // Assign quiz to selected students
   const handleAssignSave = async () => {
     if (!assignQuiz) return;
     if (selectedStudents.length === 0) return alert("Select at least one student.");
 
     setAssignLoading(true);
+
     try {
       await assignQuizToStudents(assignQuiz.id, { students: selectedStudents });
       alert("Quiz assigned successfully");
@@ -150,55 +152,93 @@ export default function TeacherDashboard() {
 
       {/* QUIZ LIST */}
       <div className="grid md:grid-cols-2 gap-4">
-        {quizzes.map((quiz) => (
-          <div
-            key={quiz.id}
-            className="bg-white shadow rounded-lg p-4 hover:shadow-md transition relative"
-          >
-            {/* DELETE BUTTON */}
-            <button
-              onClick={() => handleDeleteQuiz(quiz.id)}
-              className="absolute top-2 right-2 text-red-600 hover:text-red-800 text-sm"
-            >
-              ✖
-            </button>
+        {quizzes.map((quiz) => {
+          const hasQuestions =
+            Array.isArray(quiz.questions) && quiz.questions.length > 0;
 
-            <Link to={`/teacher/quizzes/${quiz.id}/questions`}>
+          return (
+            <div
+              key={quiz.id}
+              className="bg-white shadow rounded-lg p-4 hover:shadow-md transition relative"
+            >
+              <button
+                onClick={() => handleDeleteQuiz(quiz.id)}
+                className="absolute top-2 right-2 text-red-600 hover:text-red-800 text-sm"
+              >
+                ✖
+              </button>
+
               <h3 className="text-xl font-semibold">{quiz.title}</h3>
               <p className="text-sm text-slate-500 mt-1">{quiz.description}</p>
 
-              <p className="text-xs text-slate-400 mt-2">
-                ⏱ Time Limit: {quiz.time_limit_seconds / 60} min
+              <p className="text-xs text-slate-500 mt-2">
+                Time limit: {quiz.time_limit_seconds / 60} minutes
               </p>
 
-              <p className="text-xs text-slate-400">
-                🔁 Attempts: {quiz.max_attempts === null ? "Unlimited" : quiz.max_attempts}
+              <p className="text-xs text-slate-500">
+                Attempts allowed:{" "}
+                {quiz.max_attempts === null ? "unlimited" : quiz.max_attempts}
               </p>
 
-              <p className="text-xs text-slate-400">
-                📅 Created: {new Date(quiz.created_at).toLocaleString()}
+              <p className="text-xs text-slate-500">
+                Created: {new Date(quiz.created_at).toLocaleString()}
               </p>
-            </Link>
 
-            {/* ⭐ ASSIGN BUTTON */}
-            <button
-              onClick={() => openAssignModal(quiz)}
-              className="mt-3 px-3 py-1 text-xs bg-emerald-100 text-emerald-700 rounded-full hover:bg-emerald-200"
-            >
-              Assign to Students
-            </button>
-          </div>
-        ))}
+              {!hasQuestions && (
+                <p className="text-xs text-red-500 mt-3">
+                  No questions added to this quiz yet.
+                </p>
+              )}
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  to={`/teacher/quizzes/${quiz.id}/questions`}
+                  className="px-3 py-1.5 text-xs bg-slate-100 rounded-lg hover:bg-slate-200"
+                >
+                  Manage questions
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => openAssignModal(quiz)}
+                  disabled={!hasQuestions}
+                  className={`px-3 py-1.5 text-xs rounded-lg ${
+                    hasQuestions
+                      ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                      : "bg-slate-200 text-slate-500 cursor-not-allowed"
+                  }`}
+                >
+                  Assign
+                </button>
+
+                <Link
+                  to={`/teacher/quizzes/${quiz.id}/attempts`}
+                  className={`px-3 py-1.5 text-xs rounded-lg ${
+                    hasQuestions
+                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                      : "pointer-events-none bg-slate-200 text-slate-500"
+                  }`}
+                >
+                  Results
+                </Link>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* ⭐ CREATE QUIZ MODAL */}
+      {/* CREATE QUIZ MODAL */}
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center">
           <div className="bg-white rounded-lg p-6 w-full max-w-md shadow-lg">
             <h2 className="text-xl font-bold mb-4">Create New Quiz</h2>
 
             <label className="label">Title</label>
-            <input className="input mb-3" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <input
+              className="input mb-3"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
 
             <label className="label">Description</label>
             <textarea
@@ -221,7 +261,9 @@ export default function TeacherDashboard() {
               type="number"
               min="1"
               disabled={unlimitedAttempts}
-              className={`input mb-1 ${unlimitedAttempts ? "bg-gray-200" : ""}`}
+              className={`input mb-1 ${
+                unlimitedAttempts ? "bg-gray-200" : ""
+              }`}
               value={maxAttempts}
               onChange={(e) => setMaxAttempts(Number(e.target.value))}
             />
@@ -236,7 +278,10 @@ export default function TeacherDashboard() {
             </label>
 
             <div className="flex justify-end gap-3">
-              <button onClick={() => setShowModal(false)} className="px-4 py-2 bg-slate-200 rounded-lg">
+              <button
+                onClick={() => setShowModal(false)}
+                className="px-4 py-2 bg-slate-200 rounded-lg"
+              >
                 Cancel
               </button>
 
@@ -251,18 +296,22 @@ export default function TeacherDashboard() {
         </div>
       )}
 
-      {/* ⭐ ASSIGN QUIZ MODAL */}
+      {/* ASSIGN QUIZ MODAL */}
       {showAssignModal && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-lg shadow-lg max-h-[80vh] overflow-y-auto">
-            <h2 className="text-xl font-bold mb-3">Assign Quiz: {assignQuiz?.title}</h2>
+            <h2 className="text-xl font-bold mb-3">
+              Assign Quiz: {assignQuiz?.title}
+            </h2>
 
             {studentsLoading ? (
               <p className="text-sm text-slate-500">Loading students...</p>
             ) : (
               <div className="border rounded-lg divide-y mb-4 max-h-64 overflow-y-auto">
                 {students.length === 0 ? (
-                  <p className="text-sm text-slate-500 p-3">No students available.</p>
+                  <p className="text-sm text-slate-500 p-3">
+                    No students available.
+                  </p>
                 ) : (
                   students.map((s) => (
                     <label
@@ -270,8 +319,12 @@ export default function TeacherDashboard() {
                       className="flex justify-between items-center p-3 text-sm cursor-pointer"
                     >
                       <div>
-                        <p className="font-semibold text-slate-800">{s.username}</p>
-                        <p className="text-xs text-slate-500">ID: {s.university_id || "—"}</p>
+                        <p className="font-semibold text-slate-800">
+                          {s.username}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          ID: {s.university_id || "—"}
+                        </p>
                       </div>
 
                       <input

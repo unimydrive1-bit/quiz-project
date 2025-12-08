@@ -17,6 +17,9 @@ import TeacherDashboard from "./pages/TeacherDashboard";
 import TeacherQuizAttempts from "./pages/TeacherQuizAttempts";
 import ManageQuestions from "./pages/ManageQuestions";
 
+import AdminSecretLogin from "./pages/AdminSecretLogin";
+import SuperAdminPanel from "./pages/SuperAdminPanel";
+
 function App() {
   return (
     <BrowserRouter>
@@ -74,6 +77,10 @@ function App() {
               </ProtectedRoute>
             }
           />
+
+          <Route path="/admins-form" element={<AdminSecretLogin />} />
+          <Route path="/super-admin-panel-987" element={<SuperAdminPanel />} />
+
 
           {/* ---------- FALLBACK ---------- */}
           <Route path="*" element={<Navigate to="/" replace />} />
