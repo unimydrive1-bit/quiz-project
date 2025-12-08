@@ -18,10 +18,13 @@ User = get_user_model()
 #        AUTH SERIALIZERS
 # ===============================
 
+
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6)
     university_id = serializers.CharField(
-        required=False, allow_blank=True, allow_null=True
+        required=False,
+        allow_blank=True,
+        allow_null=True,
     )
 
     class Meta:
@@ -34,13 +37,17 @@ class RegisterSerializer(serializers.ModelSerializer):
 
         if role == "student":
             if not university_id:
-                raise serializers.ValidationError({
-                    "university_id": "University ID is required for students."
-                })
+                raise serializers.ValidationError(
+                    {
+                        "university_id": "University ID is required for students."
+                    }
+                )
             if not (university_id.isdigit() and len(university_id) == 9):
-                raise serializers.ValidationError({
-                    "university_id": "University ID must be exactly 9 digits."
-                })
+                raise serializers.ValidationError(
+                    {
+                        "university_id": "University ID must be exactly 9 digits."
+                    }
+                )
 
         if role == "teacher":
             data["university_id"] = None
@@ -77,6 +84,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 #       BASIC MODEL SERIALIZERS
 # ===============================
 
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -99,6 +107,35 @@ class ChoiceCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Choice
         fields = ["id", "question", "text", "is_correct", "order"]
+
+    def validate(self, data):
+        """
+        For MCQ questions, only allow a single correct choice.
+        """
+        # Existing instance (update) or new question (create)
+        question = data.get("question") or getattr(self.instance, "question", None)
+        if question is None:
+            return data
+
+        # What will is_correct be after save?
+        new_is_correct = data.get(
+            "is_correct",
+            getattr(self.instance, "is_correct", False),
+        )
+
+        if question.qtype == "mcq" and new_is_correct:
+            qs = Choice.objects.filter(question=question, is_correct=True)
+            if self.instance is not None:
+                qs = qs.exclude(pk=self.instance.pk)
+
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {
+                        "is_correct": "Only one correct choice is allowed for this question."
+                    }
+                )
+
+        return data
 
 
 class QuestionSerializer(serializers.ModelSerializer):
@@ -130,6 +167,7 @@ class QuestionTeacherSerializer(serializers.ModelSerializer):
 #         QUIZ SERIALIZERS
 # ===============================
 
+
 class QuizSerializer(serializers.ModelSerializer):
     creator = UserSerializer(read_only=True)
     questions = QuestionSerializer(many=True, read_only=True)
@@ -141,7 +179,7 @@ class QuizSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "time_limit_seconds",
-            "max_attempts",        # ✅ ADDED
+            "max_attempts",
             "shuffle_questions",
             "created_at",
             "creator",
@@ -157,7 +195,7 @@ class QuizCreateUpdateSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "time_limit_seconds",
-            "max_attempts",        
+            "max_attempts",
             "shuffle_questions",
         ]
 
@@ -166,9 +204,12 @@ class QuizCreateUpdateSerializer(serializers.ModelSerializer):
 #       ASSIGNMENT SERIALIZER
 # ===============================
 
+
 class QuizAssignmentSerializer(serializers.ModelSerializer):
     quiz = serializers.PrimaryKeyRelatedField(queryset=Quiz.objects.all())
-    student = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(role="student"))
+    student = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(role="student")
+    )
 
     class Meta:
         model = QuizAssignment
@@ -189,10 +230,12 @@ class QuizAssignmentSerializer(serializers.ModelSerializer):
 #        ATTEMPT SERIALIZERS
 # ===============================
 
+
 class AttemptAnswerSerializer(serializers.ModelSerializer):
     question_text = serializers.CharField(source="question.text", read_only=True)
     selected_choice_text = serializers.CharField(
-        source="selected_choice.text", read_only=True
+        source="selected_choice.text",
+        read_only=True,
     )
 
     class Meta:
@@ -215,6 +258,10 @@ class AttemptSerializer(serializers.ModelSerializer):
     quiz = QuizSerializer(read_only=True)
     answers = AttemptAnswerSerializer(many=True, read_only=True)
     student_name = serializers.CharField(source="student.username", read_only=True)
+    student_university_id = serializers.CharField(
+        source="student.university_id",
+        read_only=True,
+    )
 
     class Meta:
         model = Attempt
@@ -223,13 +270,14 @@ class AttemptSerializer(serializers.ModelSerializer):
             "quiz",
             "student",
             "student_name",
+            "student_university_id",
             "start_time",
             "finish_time",
             "status",
             "score",
             "total_correct",
             "total_wrong",
-            "time_limit_seconds",   # matches front/back
+            "time_limit_seconds",
             "answers",
         ]
         read_only_fields = [
@@ -241,3 +289,67 @@ class AttemptSerializer(serializers.ModelSerializer):
             "total_correct",
             "total_wrong",
         ]
+
+
+# ===============================
+#   STUDENT QUIZ LIST SERIALIZER
+# ===============================
+
+
+class StudentQuizListSerializer(serializers.ModelSerializer):
+    """
+    Serializer used for the student dashboard:
+    - includes questions (so frontend can check count)
+    - includes attempts_taken, last_score, can_attempt, is_completed.
+    """
+
+    questions = QuestionSerializer(many=True, read_only=True)
+    attempts_taken = serializers.SerializerMethodField()
+    last_score = serializers.SerializerMethodField()
+    can_attempt = serializers.SerializerMethodField()
+    is_completed = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Quiz
+        fields = [
+            "id",
+            "title",
+            "description",
+            "time_limit_seconds",
+            "max_attempts",
+            "created_at",
+            "questions",
+            "attempts_taken",
+            "last_score",
+            "can_attempt",
+            "is_completed",
+        ]
+
+    def get_attempts_taken(self, obj):
+        user = self.context["request"].user
+        return Attempt.objects.filter(student=user, quiz=obj).count()
+
+    def get_last_score(self, obj):
+        user = self.context["request"].user
+        attempts = Attempt.objects.filter(
+            student=user,
+            quiz=obj,
+            status="finished",
+        ).exclude(score__isnull=True)
+        best = attempts.order_by("-score").first()
+        return best.score if best else None
+
+    def get_can_attempt(self, obj):
+        user = self.context["request"].user
+        taken = Attempt.objects.filter(student=user, quiz=obj).count()
+        if obj.max_attempts is None:
+            return True
+        return taken < obj.max_attempts
+
+    def get_is_completed(self, obj):
+        user = self.context["request"].user
+        return Attempt.objects.filter(
+            student=user,
+            quiz=obj,
+            status="finished",
+        ).exists()

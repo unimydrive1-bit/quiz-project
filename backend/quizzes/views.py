@@ -30,6 +30,7 @@ from .serializers import (
     CustomTokenObtainPairSerializer,
     ChoiceCreateSerializer,
     UserSerializer,
+    StudentQuizListSerializer,
 )
 from .permissions import IsTeacher, IsStudent
 
@@ -199,56 +200,63 @@ class StudentAssignedQuizzesView(APIView):
 
     def get(self, request):
         assignments = (
-            QuizAssignment.objects.filter(student=request.user, is_active=True)
+            QuizAssignment.objects
+            .filter(student=request.user, is_active=True)
             .select_related("quiz")
             .order_by("-assigned_at")
         )
 
-        quizzes = [a.quiz for a in assignments]
-
-        # Preload all attempts for these quizzes for this student
-        attempts = (
-            Attempt.objects.filter(student=request.user, quiz__in=quizzes)
-            .select_related("quiz")
-            .order_by("-start_time")
-        )
-
-        attempts_by_quiz = {}
-        for att in attempts:
-            attempts_by_quiz.setdefault(att.quiz_id, []).append(att)
-
         result = []
-        for a in assignments:
-            quiz = a.quiz
+        for assignment in assignments:
+            quiz = assignment.quiz
+
+            # Base quiz fields including questions list
             quiz_data = QuizSerializer(quiz).data
 
-            qs_attempts = attempts_by_quiz.get(quiz.id, [])
-            attempts_taken = len(qs_attempts)
-            finished_attempts = [att for att in qs_attempts if att.status == "finished"]
-
-            last_score = None
-            if finished_attempts:
-                # latest finished attempt (most recent first because of order_by)
-                last_score = finished_attempts[0].score
-
-            max_attempts = quiz.max_attempts  # None -> unlimited
-            can_attempt = max_attempts is None or attempts_taken < max_attempts
-            is_completed = (
-                max_attempts is not None and attempts_taken >= max_attempts
+            # All student attempts for this quiz
+            attempts_qs = Attempt.objects.filter(
+                quiz=quiz,
+                student=request.user
             )
 
+            attempts_taken = attempts_qs.count()
+
+            # Only finished attempts with valid score
+            finished_attempts = attempts_qs.filter(
+                status="finished"
+            ).exclude(score__isnull=True)
+
+            last_attempt = finished_attempts.order_by("-finish_time").first()
+            best_attempt = finished_attempts.order_by("-score").first()
+
+            last_score = last_attempt.score if last_attempt else None
+            best_score = best_attempt.score if best_attempt else None
+
+            # Student can still attempt the quiz
+            can_attempt = (
+                quiz.max_attempts is None or 
+                attempts_taken < quiz.max_attempts
+            )
+
+            # Quiz is considered completed if at least one finished attempt exists
+            is_completed = finished_attempts.exists()
+
+            # Add extended data
             quiz_data.update(
                 {
                     "attempts_taken": attempts_taken,
-                    "max_attempts": max_attempts,
                     "last_score": last_score,
+                    "best_score": best_score,
                     "can_attempt": can_attempt,
                     "is_completed": is_completed,
                 }
             )
+
             result.append(quiz_data)
 
         return Response(result)
+
+
 
 
 
@@ -441,3 +449,40 @@ class TeacherQuizAttemptsView(APIView):
         attempts = quiz.attempts.select_related("student")
         serializer = AttemptSerializer(attempts, many=True)
         return Response(serializer.data)
+
+# ================================
+# SUPER ADMIN API (no auth)
+# ================================
+from rest_framework.permissions import AllowAny
+from rest_framework.views import APIView
+
+
+class SuperAdminUserListView(APIView):
+    permission_classes = [AllowAny]  # secret frontend access only
+
+    def get(self, request):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+
+        teachers = User.objects.filter(role="teacher").values("id", "username", "email")
+        students = User.objects.filter(role="student").values("id", "username", "email", "university_id")
+
+        return Response({
+            "teachers": list(teachers),
+            "students": list(students),
+        })
+
+
+class SuperAdminDeleteUserView(APIView):
+    permission_classes = [AllowAny]
+
+    def delete(self, request, user_id):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+
+        try:
+            user = User.objects.get(id=user_id)
+            user.delete()
+            return Response({"message": "User deleted successfully"})
+        except User.DoesNotExist:
+            return Response({"error": "User not found"}, status=404)

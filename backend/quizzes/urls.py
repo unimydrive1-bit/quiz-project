@@ -17,6 +17,8 @@ from .views import (
     CustomTokenObtainPairView,
     CustomTokenRefreshView,
     StudentListForTeacherView,
+    SuperAdminUserListView,
+    SuperAdminDeleteUserView,
 )
 
 router = DefaultRouter()
@@ -85,4 +87,10 @@ urlpatterns = [
         TeacherQuizSummaryView.as_view(),
         name="teacher-quiz-summary",
     ),
+]
+
+
+urlpatterns += [
+    path("super-admin/users/", SuperAdminUserListView.as_view(), name="super-admin-users"),
+    path("super-admin/users/<int:user_id>/delete/", SuperAdminDeleteUserView.as_view(), name="super-admin-delete-user"),
 ]
