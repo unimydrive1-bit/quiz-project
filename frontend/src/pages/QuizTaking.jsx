@@ -19,17 +19,17 @@ export default function QuizTaking() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedChoiceId, setSelectedChoiceId] = useState(null);
 
+  // ⭐ short-answer text state
+  const [shortAnswers, setShortAnswers] = useState({});
+
   const [loadingQuiz, setLoadingQuiz] = useState(true);
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [finishing, setFinishing] = useState(false);
 
   const [result, setResult] = useState(null);
-
-  // ⭐ NEW: wrong answers summary for the result screen
   const [wrongSummary, setWrongSummary] = useState([]);
 
-  // Review mode state (old flow)
   const [reviewItems, setReviewItems] = useState([]);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [isReviewing, setIsReviewing] = useState(false);
@@ -53,7 +53,7 @@ export default function QuizTaking() {
     load();
   }, [quizId]);
 
-  // If we have an attempt id, always keep it fresh
+  // Keep attempt refreshed
   useEffect(() => {
     if (!attempt?.id) return;
 
@@ -72,9 +72,27 @@ export default function QuizTaking() {
     };
 
     loadAttempt();
-  }, [attempt?.id]); // run once after attempt is created
+  }, [attempt?.id]);
 
-  // Timer: progress bar based on time left
+  const questions = useMemo(
+    () => attempt?.quiz?.questions || quiz?.questions || [],
+    [attempt, quiz]
+  );
+  const currentQuestion = questions[currentIndex] || null;
+
+  // Pre-fill MCQ selected choice
+  useEffect(() => {
+    if (!attempt || !currentQuestion) {
+      setSelectedChoiceId(null);
+      return;
+    }
+    const existing = (attempt.answers || []).find(
+      (a) => a.question === currentQuestion.id && a.selected_choice
+    );
+    setSelectedChoiceId(existing ? existing.selected_choice : null);
+  }, [attempt, currentQuestion?.id]);
+
+  // Timer
   useEffect(() => {
     if (!initialTime || timeLeft === null) return;
     if (timeLeft <= 0) {
@@ -89,26 +107,7 @@ export default function QuizTaking() {
     }, 1000);
 
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTime, timeLeft, attempt?.id, result, finishing]);
-
-  const questions = useMemo(
-    () => attempt?.quiz?.questions || quiz?.questions || [],
-    [attempt, quiz]
-  );
-  const currentQuestion = questions[currentIndex] || null;
-
-  // When question changes, set selectedChoice to the existing answer if any
-  useEffect(() => {
-    if (!attempt || !currentQuestion) {
-      setSelectedChoiceId(null);
-      return;
-    }
-    const existing = (attempt.answers || []).find(
-      (a) => a.question === currentQuestion.id && a.selected_choice
-    );
-    setSelectedChoiceId(existing ? existing.selected_choice : null);
-  }, [attempt, currentQuestion?.id]);
 
   const percentLeft = useMemo(() => {
     if (!initialTime || timeLeft === null) return 0;
@@ -143,11 +142,11 @@ export default function QuizTaking() {
 
       setCurrentIndex(0);
       setSelectedChoiceId(null);
+      setShortAnswers({});
       setResult(null);
       setIsReviewing(false);
       setWrongSummary([]);
     } catch (err) {
-      console.error("Failed to start attempt", err);
       alert(
         err?.response?.data?.detail ||
           "Could not start this quiz. You may have reached the attempt limit."
@@ -157,28 +156,55 @@ export default function QuizTaking() {
     }
   };
 
+  // ⭐ Submit short answer to backend
+  const submitShortAnswer = async () => {
+    if (!currentQuestion || currentQuestion.qtype !== "short") return;
+
+    const text = shortAnswers[currentQuestion.id] || "";
+
+    try {
+      await submitAnswer(attempt.id, {
+        question: currentQuestion.id,
+        short_answer_text: text,
+      });
+
+      const res = await fetchAttempt(attempt.id);
+      setAttempt(res.data);
+    } catch (err) {
+      console.error("Failed to submit short answer", err);
+    }
+  };
+
+  // MCQ click handler
   const handleAnswerClick = async (choiceId) => {
     if (!attempt || !currentQuestion || submitting || isReviewing) return;
+
+    if (currentQuestion.qtype === "short") return; // ignore clicks
+
     setSelectedChoiceId(choiceId);
     setSubmitting(true);
+
     try {
       await submitAnswer(attempt.id, {
         question: currentQuestion.id,
         selected_choice: choiceId,
       });
 
-      // refresh attempt to keep answers in sync
       const res = await fetchAttempt(attempt.id);
       setAttempt(res.data);
     } catch (err) {
-      console.error("Failed to submit answer", err);
       alert("Failed to submit answer");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
+    // save short answer if needed
+    if (currentQuestion.qtype === "short") {
+      await submitShortAnswer();
+    }
+
     if (currentIndex < questions.length - 1) {
       setCurrentIndex((idx) => idx + 1);
     }
@@ -192,40 +218,43 @@ export default function QuizTaking() {
 
   const handleFinish = async () => {
     if (!attempt || finishing) return;
+
+    if (currentQuestion.qtype === "short") {
+      await submitShortAnswer();
+    }
+
     setFinishing(true);
     try {
       const res = await finishAttempt(attempt.id);
       setResult(res.data);
 
-      // ⭐ NEW: load wrong answers immediately for the summary
       try {
         const wrongRes = await reviewWrongAnswers(attempt.id);
         setWrongSummary(wrongRes.data || []);
-      } catch (err2) {
-        console.error("Failed to load wrong answers summary", err2);
+      } catch {
         setWrongSummary([]);
       }
-    } catch (err) {
-      console.error("Failed to finish attempt", err);
+    } catch {
       alert("Failed to finish attempt");
     } finally {
       setFinishing(false);
     }
   };
 
+  // Review mode
   const handleStartReview = async () => {
     if (!attempt) {
       navigate("/student");
       return;
     }
+
     try {
       const res = await reviewWrongAnswers(attempt.id);
       setReviewItems(res.data || []);
       setReviewIndex(0);
       setReviewChoiceId(null);
       setIsReviewing(true);
-    } catch (err) {
-      console.error("Failed to load wrong answers for review", err);
+    } catch {
       navigate("/student");
     }
   };
@@ -235,7 +264,6 @@ export default function QuizTaking() {
       setReviewIndex((idx) => idx + 1);
       setReviewChoiceId(null);
     } else {
-      // After finishing revision, go directly to student dashboard
       navigate("/student");
     }
   };
@@ -251,16 +279,16 @@ export default function QuizTaking() {
       : null;
   const reviewChoices = reviewQuestion?.choices || [];
 
-  // Main render
-  if (loadingQuiz) {
+  // UI: Loading
+  if (loadingQuiz)
     return (
       <LayoutShell title="Quiz">
         <p className="text-sm text-slate-500">Loading quiz...</p>
       </LayoutShell>
     );
-  }
 
-  if (!quiz) {
+  // UI: Quiz not found
+  if (!quiz)
     return (
       <LayoutShell title="Quiz">
         <p className="text-sm text-red-600">
@@ -268,9 +296,10 @@ export default function QuizTaking() {
         </p>
       </LayoutShell>
     );
-  }
 
-  // Review mode (revision of wrong questions)
+  // ==========================
+  // UI: Review mode
+  // ==========================
   if (isReviewing) {
     const indexLabel =
       reviewItems.length > 0
@@ -292,6 +321,19 @@ export default function QuizTaking() {
               <h2 className="font-medium mb-3 text-slate-800">
                 {reviewQuestion.text}
               </h2>
+              
+              {/* SHORT ANSWER REVISION (INPUT ONLY) */}
+              {reviewQuestion?.qtype === "short" && (
+                <div className="mt-4">
+                  <input
+                    type="text"
+                    className="w-full border rounded px-3 py-2 text-sm"
+                    placeholder="Type your answer..."
+                    value={reviewChoiceId || ""}
+                    onChange={(e) => setReviewChoiceId(e.target.value)}
+                  />
+                </div>
+              )}
 
               <div className="space-y-2">
                 {reviewChoices.map((choice) => {
@@ -352,7 +394,9 @@ export default function QuizTaking() {
     );
   }
 
-  // After finishing attempt: show summary and wrong-answers list
+  // ==========================
+  // UI: Results screen
+  // ==========================
   if (result) {
     return (
       <LayoutShell title={quiz.title}>
@@ -371,7 +415,6 @@ export default function QuizTaking() {
             <span className="font-semibold">{result.total_wrong}</span>
           </p>
 
-          {/* ⭐ NEW: list all wrong answers with colors */}
           {wrongSummary.length > 0 && (
             <div className="mt-6 border-t pt-4">
               <h2 className="text-sm font-semibold text-slate-800 mb-2">
@@ -386,6 +429,7 @@ export default function QuizTaking() {
                     <p className="text-sm font-semibold text-slate-800 mb-1">
                       Q{idx + 1}. {item.question_text}
                     </p>
+
                     <p className="text-xs font-semibold text-red-700">
                       Your answer:{" "}
                       <span className="font-normal">
@@ -394,6 +438,7 @@ export default function QuizTaking() {
                           "No answer"}
                       </span>
                     </p>
+
                     {item.correct_answer_text && (
                       <p className="text-xs font-semibold text-emerald-700 mt-1">
                         Correct answer:{" "}
@@ -432,7 +477,9 @@ export default function QuizTaking() {
     );
   }
 
-  // Before attempt starts
+  // ==========================
+  // UI: Before attempt starts
+  // ==========================
   if (!attempt) {
     return (
       <LayoutShell title={quiz.title}>
@@ -475,11 +522,13 @@ export default function QuizTaking() {
     );
   }
 
-  // Active attempt view
+  // ==========================
+  // UI: Active attempt screen
+  // ==========================
   return (
     <LayoutShell title={quiz.title}>
       <div className="max-w-2xl mx-auto bg-white shadow rounded-lg p-6">
-        {/* Timer bar */}
+        {/* Timer */}
         {initialTime && timeLeft !== null && (
           <div className="mb-5">
             <div className="relative w-full bg-slate-200 rounded-full h-6 overflow-hidden">
@@ -503,24 +552,43 @@ export default function QuizTaking() {
         </h2>
 
         <div className="space-y-2">
-          {(currentQuestion?.choices || []).map((choice) => {
-            const isSelected = selectedChoiceId === choice.id;
-            return (
-              <button
-                key={choice.id}
-                type="button"
-                onClick={() => handleAnswerClick(choice.id)}
-                className={`w-full text-left border rounded-lg px-3 py-2 text-sm transition ${
-                  isSelected
-                    ? "bg-indigo-600 text-white border-indigo-600"
-                    : "bg-white text-slate-800 hover:bg-slate-50 border-slate-200"
-                }`}
-                disabled={submitting}
-              >
-                {choice.text}
-              </button>
-            );
-          })}
+          {/* ⭐ SHORT ANSWER INPUT */}
+          {currentQuestion?.qtype === "short" && (
+            <input
+              type="text"
+              className="w-full border rounded-lg px-3 py-2 text-sm"
+              placeholder="Type your answer..."
+              value={shortAnswers[currentQuestion.id] || ""}
+              onChange={(e) =>
+                setShortAnswers({
+                  ...shortAnswers,
+                  [currentQuestion.id]: e.target.value,
+                })
+              }
+            />
+          )}
+
+          {/* MCQ / TRUE-FALSE */}
+          {(currentQuestion?.qtype === "mcq" ||
+            currentQuestion?.qtype === "tf") &&
+            (currentQuestion?.choices || []).map((choice) => {
+              const isSelected = selectedChoiceId === choice.id;
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  onClick={() => handleAnswerClick(choice.id)}
+                  className={`w-full text-left border rounded-lg px-3 py-2 text-sm transition ${
+                    isSelected
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-white text-slate-800 hover:bg-slate-50 border-slate-200"
+                  }`}
+                  disabled={submitting}
+                >
+                  {choice.text}
+                </button>
+              );
+            })}
         </div>
 
         <div className="mt-6 flex justify-between">

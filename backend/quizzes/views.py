@@ -39,6 +39,31 @@ from .permissions import IsTeacher, IsStudent
 
 
 # ===================
+# SIMPLE SHORT ANSWER CHECK
+# ===================
+
+def simple_short_answer_correct(student_answer, reference):
+    """Very simple exact matching with cleanup."""
+    if not student_answer or not reference:
+        return False
+
+    # Normalize
+    s = student_answer.strip().lower()
+    r = reference.strip().lower()
+
+    # Remove punctuation
+    import re
+    s = re.sub(r"[^\w\s]", "", s)
+    r = re.sub(r"[^\w\s]", "", r)
+
+    # Remove extra spaces
+    s = " ".join(s.split())
+    r = " ".join(r.split())
+
+    return s == r
+
+
+# ===================
 # AUTH
 # ===================
 
@@ -70,7 +95,6 @@ class QuizViewSet(viewsets.ModelViewSet):
     queryset = Quiz.objects.all().select_related("creator")
     permission_classes = [IsAuthenticated]
 
-    # ⭐ FILTER QUIZZES BY TEACHER
     def get_queryset(self):
         user = self.request.user
 
@@ -81,15 +105,12 @@ class QuizViewSet(viewsets.ModelViewSet):
 
     def get_serializer_class(self):
         user = self.request.user
-        
-        # Teacher logic
+
         if user.is_authenticated and user.is_teacher():
 
-            # Return full serializer on CREATE so frontend receives full quiz object
             if self.action == "create":
                 return QuizSerializer
 
-            # Use limited serializer for updates
             if self.action in ["update", "partial_update"]:
                 return QuizCreateUpdateSerializer
 
@@ -173,16 +194,15 @@ class ChoiceViewSet(viewsets.ModelViewSet):
 
 def _calculate_attempt_score(attempt: Attempt):
     answers = attempt.answers.select_related("question", "selected_choice")
-    total_points = 0
+    total_points = sum(q.points for q in attempt.quiz.questions.all())
     earned_points = 0
     total_correct = 0
     total_wrong = 0
 
-    for q in attempt.quiz.questions.all():
-        total_points += q.points
-
     for ans in answers:
         q = ans.question
+
+        # MCQ + TRUE/FALSE
         if q.qtype in ("mcq", "tf"):
             if ans.selected_choice and ans.selected_choice.is_correct:
                 ans.is_correct = True
@@ -192,6 +212,23 @@ def _calculate_attempt_score(attempt: Attempt):
                 ans.is_correct = False
                 total_wrong += 1
             ans.save()
+            continue
+
+        # SHORT ANSWER
+        if q.qtype == "short":
+            student = ans.short_answer_text or ""
+            ref = q.reference_answer or ""
+
+            ans.is_correct = simple_short_answer_correct(student, ref)
+
+            if ans.is_correct:
+                total_correct += 1
+                earned_points += q.points
+            else:
+                total_wrong += 1
+
+            ans.save()
+            continue
 
     percent = (earned_points / total_points * 100) if total_points > 0 else 0
     attempt.total_correct = total_correct
@@ -200,6 +237,7 @@ def _calculate_attempt_score(attempt: Attempt):
     attempt.status = "finished"
     attempt.finish_time = timezone.now()
     attempt.save()
+
     return attempt
 
 
@@ -240,7 +278,7 @@ class StudentAssignedQuizzesView(APIView):
             best_score = best_attempt.score if best_attempt else None
 
             can_attempt = (
-                quiz.max_attempts is None or 
+                quiz.max_attempts is None or
                 attempts_taken < quiz.max_attempts
             )
 
@@ -342,8 +380,6 @@ class SubmitAnswerView(APIView):
         if question.qtype in ("mcq", "tf") and aa.selected_choice_id:
             choice = get_object_or_404(Choice, pk=aa.selected_choice_id, question=question)
             aa.is_correct = bool(choice.is_correct)
-        else:
-            aa.is_correct = None
 
         aa.save()
         return Response(AttemptAnswerSerializer(aa).data, status=200)
