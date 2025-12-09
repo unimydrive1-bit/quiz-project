@@ -9,10 +9,10 @@ export default function TeacherQuizAttempts() {
   const [loading, setLoading] = useState(true);
   const [quizTitle, setQuizTitle] = useState("");
 
-  // NEW: section filter
+  // Section filter
   const [sectionFilter, setSectionFilter] = useState("all");
 
-  // NEW: teacher sections pulled from attempts data
+  // Extract sections from attempts
   const teacherSections = useMemo(() => {
     const set = new Map();
     attempts.forEach((a) => {
@@ -43,7 +43,7 @@ export default function TeacherQuizAttempts() {
     load();
   }, [quizId]);
 
-  // NEW: apply section filter
+  // Apply section filter
   const filteredAttempts = useMemo(() => {
     if (sectionFilter === "all") return attempts;
 
@@ -52,7 +52,9 @@ export default function TeacherQuizAttempts() {
     );
   }, [attempts, sectionFilter]);
 
-  // UPDATED: stats use filteredAttempts, not all attempts
+  // ================================
+  // STATS USING *LATEST* ATTEMPT ONLY
+  // ================================
   const stats = useMemo(() => {
     const finished = filteredAttempts.filter(
       (a) => a.status === "finished" && a.score !== null && a.score !== undefined
@@ -67,37 +69,35 @@ export default function TeacherQuizAttempts() {
       };
     }
 
-    // Get best score per student
-    const byStudent = new Map();
+    // Map studentId → latest attempt by finish_time
+    const latestAttempts = new Map();
+
     for (const a of finished) {
-      const key = a.student;
-      const current = byStudent.get(key);
-      if (!current || a.score > current.bestScore) {
-        byStudent.set(key, {
-          studentId: a.student,
-          studentName: a.student_name,
-          universityId: a.student_university_id,
-          bestScore: a.score,
-        });
+      const studentId = a.student.id;
+      const prev = latestAttempts.get(studentId);
+
+      if (!prev || new Date(a.finish_time) > new Date(prev.finish_time)) {
+        latestAttempts.set(studentId, a);
       }
     }
 
-    const rows = Array.from(byStudent.values());
-    if (rows.length === 0) {
-      return { rows: [], average: null, highest: null, lowest: null };
-    }
+    // Convert latest attempts to rows
+    const rows = Array.from(latestAttempts.values()).map((a) => ({
+      studentId: a.student.id,
+      studentName: a.student_name,
+      universityId: a.student_university_id,
+      latestScore: a.score,
+    }));
 
-    const scores = rows.map((r) => r.bestScore);
-    const sum = scores.reduce((acc, v) => acc + v, 0);
-    const average = sum / scores.length;
-    const highest = Math.max(...scores);
-    const lowest = Math.min(...scores);
+    const scores = rows.map((r) => r.latestScore);
 
     return {
       rows,
-      average: Number(average.toFixed(2)),
-      highest,
-      lowest,
+      average: Number(
+        (scores.reduce((acc, v) => acc + v, 0) / scores.length).toFixed(2)
+      ),
+      highest: Math.max(...scores),
+      lowest: Math.min(...scores),
     };
   }, [filteredAttempts]);
 
@@ -108,7 +108,7 @@ export default function TeacherQuizAttempts() {
           Results for quiz {quizTitle ? `"${quizTitle}"` : ""}
         </h1>
 
-        {/* NEW: Section filter dropdown */}
+        {/* Section Filter */}
         {teacherSections.length > 0 && (
           <div className="mb-4">
             <label className="text-sm font-medium mr-2">Filter by section:</label>
@@ -159,7 +159,7 @@ export default function TeacherQuizAttempts() {
               </div>
             </div>
 
-            {/* Table of students with best grade */}
+            {/* Table of latest attempt per student */}
             <div className="overflow-x-auto bg-white shadow rounded-lg">
               <table className="min-w-full text-sm">
                 <thead className="bg-slate-100">
@@ -171,7 +171,7 @@ export default function TeacherQuizAttempts() {
                       Student ID
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-slate-600">
-                      Best score
+                      Latest score
                     </th>
                   </tr>
                 </thead>
@@ -185,7 +185,7 @@ export default function TeacherQuizAttempts() {
                         {row.universityId || "-"}
                       </td>
                       <td className="px-4 py-2">
-                        {row.bestScore}%
+                        {row.latestScore}%
                       </td>
                     </tr>
                   ))}

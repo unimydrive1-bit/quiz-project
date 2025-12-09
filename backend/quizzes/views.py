@@ -491,9 +491,35 @@ class TeacherQuizAttemptsView(APIView):
 
     def get(self, request, quiz_pk):
         quiz = get_object_or_404(Quiz, pk=quiz_pk, creator=request.user)
-        attempts = quiz.attempts.select_related("student")
-        serializer = AttemptSerializer(attempts, many=True)
-        return Response(serializer.data)
+
+        # PRELOAD student + sections
+        attempts = quiz.attempts.select_related("student").prefetch_related(
+            "student__sections"
+        )
+
+        data = []
+        for a in attempts:
+            data.append({
+                "id": a.id,
+                "quiz": {
+                    "id": a.quiz.id,
+                    "title": a.quiz.title,
+                },
+                "student": {
+                    "id": a.student.id,
+                    "username": a.student.username,
+                    "university_id": a.student.university_id,
+                    "sections": list(a.student.sections.values("id", "code")),
+                },
+                "student_name": a.student.username,
+                "student_university_id": a.student.university_id,
+                "score": a.score,
+                "status": a.status,
+                "finish_time": a.finish_time,
+            })
+
+        return Response(data)
+
 
 
 # ===================
