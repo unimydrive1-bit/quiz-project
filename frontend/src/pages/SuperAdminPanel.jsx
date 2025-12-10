@@ -23,7 +23,7 @@ export default function SuperAdminPanel() {
   const [selectedUser, setSelectedUser] = useState(null);
   const [selectedSections, setSelectedSections] = useState([]);
 
-  // Load users + sections
+  // Load users and sections
   const loadUsers = async () => {
     const res = await fetchSuperAdminUsers();
     setTeachers(res.data.teachers);
@@ -40,9 +40,7 @@ export default function SuperAdminPanel() {
     loadSections();
   }, []);
 
-  // ---------------------------
   // CREATE NEW SECTION
-  // ---------------------------
   const handleCreateSection = async () => {
     if (!sectionCodeInput.trim()) {
       setErrorMsg("Section code is required");
@@ -59,18 +57,14 @@ export default function SuperAdminPanel() {
     }
   };
 
-  // ---------------------------
   // OPEN ASSIGN MODAL
-  // ---------------------------
   const openAssignModal = (user) => {
     setSelectedUser(user);
     setSelectedSections(user.sections.map((s) => s.id)); // preload assigned ones
     setIsAssignModalOpen(true);
   };
 
-  // ---------------------------
   // SAVE ASSIGNMENT
-  // ---------------------------
   const handleAssignSave = async () => {
     await assignSections({
       user_id: selectedUser.id,
@@ -87,9 +81,9 @@ export default function SuperAdminPanel() {
         Super Admin Control Panel
       </h1>
 
-      {/* =====================
+      {/* 
           SECTION MANAGEMENT
-      ===================== */}
+       */}
       <div className="bg-white shadow p-5 rounded mb-10">
         <h2 className="text-xl font-semibold mb-3">Manage Sections</h2>
 
@@ -130,9 +124,9 @@ export default function SuperAdminPanel() {
         </div>
       </div>
 
-      {/* =====================
+      {/* 
           USERS TABLE
-      ===================== */}
+       */}
       <div className="bg-white shadow p-5 rounded mb-10">
         <h2 className="text-xl font-semibold mb-3">Teachers</h2>
 
@@ -246,9 +240,9 @@ export default function SuperAdminPanel() {
         </table>
       </div>
 
-      {/* =====================
+      {/* 
           ASSIGN MODAL
-      ===================== */}
+       */}
       {isAssignModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center">
           <div className="bg-white p-6 rounded shadow-lg w-[400px] relative">

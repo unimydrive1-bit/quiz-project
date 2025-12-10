@@ -24,15 +24,15 @@ export const fetchAllQuizzesForTeacher = () =>
 export const createQuiz = (payload) =>
   client.post("quizzes/", payload);
 
-//  DELETE a quiz (ADD THIS!)
+//  DELETE a quiz 
 export const deleteQuiz = (quizId) =>
   client.delete(`quizzes/${quizId}/`);
 
-// ⭐ NEW: List all students for teacher (used in assign modal)
+// List all students for teacher
 export const fetchAllStudentsForTeacher = () =>
   client.get("teacher/students/");
 
-// ⭐ NEW: Assign quiz to selected students
+// Assign quiz to selected students
 export const assignQuizToStudents = (quizId, payload) =>
   client.post(`quizzes/${quizId}/assign/`, payload);
 // payload = { students: [id1, id2, ...] }

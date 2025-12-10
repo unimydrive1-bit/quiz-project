@@ -94,7 +94,6 @@ SIMPLE_JWT = {
     "USER_AUTHENTICATION_RULE":
     "rest_framework_simplejwt.authentication.default_user_authentication_rule",
 
-    # Do NOT block unauthenticated requests
     "AUTH_TOKEN_CLASSES": ("rest_framework_simplejwt.tokens.AccessToken",),
 }
 
@@ -120,6 +119,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
+
 # IMPORTANT for Choreo buildpack:
 STATIC_ROOT = "/tmp/build/static"
 

@@ -38,34 +38,34 @@ from .serializers import (
 from .permissions import IsTeacher, IsStudent
 
 
-# ===================
+
 # SIMPLE SHORT ANSWER CHECK
-# ===================
+
 
 def simple_short_answer_correct(student_answer, reference):
     """Very simple exact matching with cleanup."""
     if not student_answer or not reference:
         return False
 
-    # Normalize
+
     s = student_answer.strip().lower()
     r = reference.strip().lower()
 
-    # Remove punctuation
+  
     import re
     s = re.sub(r"[^\w\s]", "", s)
     r = re.sub(r"[^\w\s]", "", r)
 
-    # Remove extra spaces
+  
     s = " ".join(s.split())
     r = " ".join(r.split())
 
     return s == r
 
 
-# ===================
+
 # AUTH
-# ===================
+
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
@@ -87,9 +87,9 @@ class CustomTokenRefreshView(TokenRefreshView):
     permission_classes = [AllowAny]
 
 
-# ===================
+
 # QUIZ CRUD
-# ===================
+
 
 class QuizViewSet(viewsets.ModelViewSet):
     queryset = Quiz.objects.all().select_related("creator")
@@ -146,9 +146,9 @@ class QuizViewSet(viewsets.ModelViewSet):
         return Response({"created_assignments": created}, status=200)
 
 
-# ===================
+
 # QUESTIONS
-# ===================
+
 
 class QuestionViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
@@ -171,9 +171,9 @@ class QuestionViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated()]
 
 
-# ===================
+
 # CHOICES
-# ===================
+
 
 class ChoiceViewSet(viewsets.ModelViewSet):
     queryset = Choice.objects.all().select_related("question", "question__quiz")
@@ -188,9 +188,9 @@ class ChoiceViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated()]
 
 
-# ===================
+
 # SCORING
-# ===================
+
 
 def _calculate_attempt_score(attempt: Attempt):
     answers = attempt.answers.select_related("question", "selected_choice")
@@ -241,9 +241,9 @@ def _calculate_attempt_score(attempt: Attempt):
     return attempt
 
 
-# ===================
+
 # STUDENT ASSIGNED QUIZZES
-# ===================
+
 
 class StudentAssignedQuizzesView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -299,9 +299,9 @@ class StudentAssignedQuizzesView(APIView):
         return Response(result)
 
 
-# ===================
+
 # START ATTEMPT
-# ===================
+
 
 class StartAttemptView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -337,9 +337,9 @@ class StartAttemptView(APIView):
         return Response(serializer.data, status=201)
 
 
-# ===================
+
 # ATTEMPT DETAIL
-# ===================
+
 
 class AttemptDetailView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -350,9 +350,9 @@ class AttemptDetailView(APIView):
         return Response(serializer.data)
 
 
-# ===================
+
 # SUBMIT ANSWER
-# ===================
+
 
 class SubmitAnswerView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -385,9 +385,9 @@ class SubmitAnswerView(APIView):
         return Response(AttemptAnswerSerializer(aa).data, status=200)
 
 
-# ===================
+
 # FINISH ATTEMPT
-# ===================
+
 
 class FinishAttemptView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -410,9 +410,9 @@ class FinishAttemptView(APIView):
         )
 
 
-# ===================
+
 # REVIEW WRONG ANSWERS
-# ===================
+
 
 class ReviewWrongAnswersView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -430,9 +430,9 @@ class ReviewWrongAnswersView(APIView):
         return Response(serializer.data)
 
 
-# ===================
+
 # TEACHER STUDENT LIST
-# ===================
+
 
 from django.contrib.auth import get_user_model
 User = get_user_model()
@@ -464,9 +464,9 @@ class StudentListForTeacherView(APIView):
         return Response(data)
 
 
-# ===================
+
 # TEACHER QUIZ SUMMARY
-# ===================
+
 
 class TeacherQuizSummaryView(APIView):
     permission_classes = [IsAuthenticated, IsTeacher]
@@ -522,9 +522,9 @@ class TeacherQuizAttemptsView(APIView):
 
 
 
-# ===================
+
 # SUPER ADMIN API
-# ===================
+
 
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
@@ -564,9 +564,9 @@ class SuperAdminDeleteUserView(APIView):
             return Response({"error": "User not found"}, status=404)
 
 
-# ===================
+
 # SECTION MANAGEMENT
-# ===================
+
 
 class SectionListCreateView(APIView):
     permission_classes = [AllowAny]

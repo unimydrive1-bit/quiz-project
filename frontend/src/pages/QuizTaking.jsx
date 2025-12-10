@@ -19,7 +19,7 @@ export default function QuizTaking() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedChoiceId, setSelectedChoiceId] = useState(null);
 
-  // ⭐ short-answer text state
+  // short-answer text state
   const [shortAnswers, setShortAnswers] = useState({});
 
   const [loadingQuiz, setLoadingQuiz] = useState(true);
@@ -156,7 +156,7 @@ export default function QuizTaking() {
     }
   };
 
-  // ⭐ Submit short answer to backend
+  // Submit short answer to backend
   const submitShortAnswer = async () => {
     if (!currentQuestion || currentQuestion.qtype !== "short") return;
 
@@ -200,7 +200,7 @@ export default function QuizTaking() {
   };
 
   const handleNext = async () => {
-    // save short answer if needed
+    // save short answer 
     if (currentQuestion.qtype === "short") {
       await submitShortAnswer();
     }
@@ -297,9 +297,9 @@ export default function QuizTaking() {
       </LayoutShell>
     );
 
-  // ==========================
+
   // UI: Review mode
-  // ==========================
+
   if (isReviewing) {
     const indexLabel =
       reviewItems.length > 0
@@ -394,9 +394,9 @@ export default function QuizTaking() {
     );
   }
 
-  // ==========================
+ 
   // UI: Results screen
-  // ==========================
+
   if (result) {
     return (
       <LayoutShell title={quiz.title}>
@@ -477,9 +477,9 @@ export default function QuizTaking() {
     );
   }
 
-  // ==========================
+ 
   // UI: Before attempt starts
-  // ==========================
+ 
   if (!attempt) {
     return (
       <LayoutShell title={quiz.title}>
@@ -522,9 +522,9 @@ export default function QuizTaking() {
     );
   }
 
-  // ==========================
+  
   // UI: Active attempt screen
-  // ==========================
+  
   return (
     <LayoutShell title={quiz.title}>
       <div className="max-w-2xl mx-auto bg-white shadow rounded-lg p-6">
@@ -552,7 +552,7 @@ export default function QuizTaking() {
         </h2>
 
         <div className="space-y-2">
-          {/* ⭐ SHORT ANSWER INPUT */}
+          {/* SHORT ANSWER INPUT */}
           {currentQuestion?.qtype === "short" && (
             <input
               type="text"

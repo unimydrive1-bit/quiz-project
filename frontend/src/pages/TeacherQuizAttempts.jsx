@@ -52,9 +52,7 @@ export default function TeacherQuizAttempts() {
     );
   }, [attempts, sectionFilter]);
 
-  // ================================
-  // STATS USING *LATEST* ATTEMPT ONLY
-  // ================================
+  // STATS USING LATEST ATTEMPT ONLY
   const stats = useMemo(() => {
     const finished = filteredAttempts.filter(
       (a) => a.status === "finished" && a.score !== null && a.score !== undefined

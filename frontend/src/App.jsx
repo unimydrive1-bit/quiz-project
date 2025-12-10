@@ -26,12 +26,12 @@ function App() {
       <AuthProvider>
         <Routes>
 
-          {/* ---------- PUBLIC ROUTES ---------- */}
+          {/*  PUBLIC ROUTES  */}
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
-          {/* ---------- STUDENT ROUTES ---------- */}
+          {/*  STUDENT ROUTES  */}
           <Route
             path="/student"
             element={
@@ -50,7 +50,7 @@ function App() {
             }
           />
 
-          {/* ---------- TEACHER ROUTES ---------- */}
+          {/*  TEACHER ROUTES  */}
           <Route
             path="/teacher"
             element={
@@ -82,7 +82,7 @@ function App() {
           <Route path="/super-admin-panel-987" element={<SuperAdminPanel />} />
 
 
-          {/* ---------- FALLBACK ---------- */}
+          {/*  FALLBACK  */}
           <Route path="*" element={<Navigate to="/" replace />} />
 
         </Routes>

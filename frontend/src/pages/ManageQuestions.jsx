@@ -85,15 +85,15 @@ export default function ManageQuestions() {
     setStep(2);
   };
 
-  // ⭐ SAVE NEW OR UPDATED QUESTION
+
   const handleSaveQuestion = async () => {
     if (!token) return;
 
     try {
       if (editing) {
-        // ---------------------------
+        
         // UPDATE EXISTING QUESTION
-        // ---------------------------
+        
         await updateQuestion(
           editingId,
           {

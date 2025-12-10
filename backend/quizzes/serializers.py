@@ -16,10 +16,8 @@ from .models import (
 User = get_user_model()
 
 
-# ===============================
-#        AUTH SERIALIZERS
-# ===============================
 
+#AUTH SERIALIZERS
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6)
@@ -82,9 +80,9 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
-# ===============================
-#       BASIC MODEL SERIALIZERS
-# ===============================
+
+#BASIC MODEL SERIALIZERS
+
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -165,9 +163,9 @@ class QuestionTeacherSerializer(serializers.ModelSerializer):
         ]
 
 
-# ===============================
-#         QUIZ SERIALIZERS
-# ===============================
+
+#QUIZ SERIALIZERS
+
 
 
 class QuizSerializer(serializers.ModelSerializer):
@@ -202,9 +200,9 @@ class QuizCreateUpdateSerializer(serializers.ModelSerializer):
         ]
 
 
-# ===============================
-#       ASSIGNMENT SERIALIZER
-# ===============================
+
+#ASSIGNMENT SERIALIZER
+
 
 
 class QuizAssignmentSerializer(serializers.ModelSerializer):
@@ -228,9 +226,9 @@ class QuizAssignmentSerializer(serializers.ModelSerializer):
         read_only_fields = ["assigned_by", "assigned_at"]
 
 
-# ===============================
-#        ATTEMPT SERIALIZERS
-# ===============================
+
+#ATTEMPT SERIALIZERS
+
 
 
 class AttemptAnswerSerializer(serializers.ModelSerializer):
@@ -239,7 +237,7 @@ class AttemptAnswerSerializer(serializers.ModelSerializer):
         source="selected_choice.text",
         read_only=True,
     )
-    # ⭐ NEW: include correct answer text for review/summary
+    
     correct_answer_text = serializers.SerializerMethodField()
 
     class Meta:
@@ -254,7 +252,7 @@ class AttemptAnswerSerializer(serializers.ModelSerializer):
             "answered_at",
             "question_text",
             "selected_choice_text",
-            "correct_answer_text",  # ⭐ NEW
+            "correct_answer_text",  
         ]
         read_only_fields = ["is_correct", "answered_at"]
 
@@ -310,9 +308,9 @@ class AttemptSerializer(serializers.ModelSerializer):
         ]
 
 
-# ===============================
-#   STUDENT QUIZ LIST SERIALIZER
-# ===============================
+
+#STUDENT QUIZ LIST SERIALIZER
+
 
 
 class StudentQuizListSerializer(serializers.ModelSerializer):

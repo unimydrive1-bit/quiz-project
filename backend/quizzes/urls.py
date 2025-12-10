@@ -4,7 +4,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     QuizViewSet,
     QuestionViewSet,
-    ChoiceViewSet,                 # NEW
+    ChoiceViewSet,                 
     StudentAssignedQuizzesView,
     StartAttemptView,
     AttemptDetailView,
@@ -27,7 +27,7 @@ from .views import (
 router = DefaultRouter()
 router.register(r"quizzes", QuizViewSet, basename="quiz")
 router.register(r"questions", QuestionViewSet, basename="question")
-router.register(r"choices", ChoiceViewSet, basename="choice")   # NEW
+router.register(r"choices", ChoiceViewSet, basename="choice")   
 
 urlpatterns = [
     path("", include(router.urls)),
